@@ -11,6 +11,7 @@ Thumbs.db
 *.swp
 *.bak
 
-# Legacy split HTML backups (kept locally; unified file is willen_balancing_robot.html)
+# Local interactive HTML handbooks (not tracked in repo)
+willen_balancing_robot.html
 willen_balancing_robot_obsidian.html
 willen_ros2_gazebo_guide.html

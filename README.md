@@ -3,9 +3,8 @@
 ![ROS 2](https://img.shields.io/badge/ROS_2-Lyrical_Luth-blue.svg)
 ![Gazebo](https://img.shields.io/badge/Gazebo-Jetty_(gz_sim)-green.svg)
 ![Platform](https://img.shields.io/badge/OS-Ubuntu_26.04_(WSL2)-orange.svg)
-![MCU](https://img.shields.io/badge/Target_MCU-STM32F103C8T6-red.svg)
 
-two-wheeled inverted-pendulum self-balancing robot simulation built around a marshall willen speaker payload ($310\,\text{g}$), pairing full urdf/xacro modeling, cascade pid + heading-hold control ($200\,\text{Hz}$), multi-robot obstacle testing, optional perception sensors (pi camera v2 rgb, rplidar a1m8), and an offline interactive handbook (`willen_balancing_robot.html`).
+two-wheeled inverted-pendulum self-balancing robot simulation built around a marshall willen speaker payload ($310\,\text{g}$), pairing full urdf/xacro modeling, cascade pid + heading-hold control ($200\,\text{Hz}$), multi-robot obstacle testing, and optional perception sensors (rgb camera, 2d lidar).
 
 ---
 
@@ -31,11 +30,8 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 * `benchmark.py`: repeatable $8\,\text{s}$ maneuver (hold $2\,\text{s}$ $\to$ cruise $0.30\,\text{m/s}$ $3\,\text{s}$ $\to$ brake $3\,\text{s}$) logging peak/rms torque, mechanical power, and $I^2 R$ proxy to `cad_benchmarks.csv`.
 * `repeat_obstacles.py`: automated $N$-trial launcher running `multi_sim.launch.py` ($30\,\text{s}$ drive phase) and printing a `survived / N` pass-rate scorecard with max pitch, max roll, and yaw drift.
 
-### willen_balancing_robot.html >>>>>interactive handbook<<<<<
-* single-file offline obsidian parchment app combining cad v1.1 blueprint, electronics/pwm simulator, bom, real sensor wiring guide (rplidar a1m8, pi cam v2/v3, realsense d435 / oak-d lite), global code map, all verbatim source toggles, and quick-recreate **sim recipes**.
-
 ### images/ >>>>>step-by-step captures<<<<<
-* real rviz2 and gazebo captures from setup, debugging, and sensor integration (more captures can be dropped here as later steps run).
+* real rviz2 and gazebo captures from setup and debugging (more captures to be added).
 
 ---
 
@@ -49,7 +45,6 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 | ground clearance | $17\text{–}20\,\text{mm}$ (urdf uses $18.5\,\text{mm}$) |
 | payload (top) | marshall willen ($101.6 \times 100.5 \times 40.4\,\text{mm}$, $310\,\text{g}$) |
 | cog height / passive roll limit | $\approx 150\,\text{mm}$ / $\approx 26.9^\circ$ |
-| hardware target | `STM32F103C8T6`, `MPU6050` ($200\,\text{Hz}$), $2\times$ `GA25-370` (12v, 280 rpm, encoders), $2\times$ `DRV8871`, 3s 1300 mah lipo |
 
 ---
 
@@ -66,9 +61,8 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 
 ### 2. gazebo sensor world + rviz2 integration (steps 11–12)
 
-![Gazebo sensor world and RViz2](images/step12_rviz_gazebo_sensors.png)
+*capture removed — updated screenshots to be added.*
 
-* **visualized:** green pi camera v2 box on chassis front face, black `RPLIDAR A1M8` puck mounted above the brass willen speaker ($z = +0.268\,\text{m}$), and colored 3d targets in `sensor_world.sdf`.
 * **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` timestamps match gazebo simulation clock instead of wall time.
 
 ### 3. baseline efficiency benchmark (`v1_baseline`, step 9)
@@ -79,7 +73,7 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 | :--- | :---: | :--- |
 | survived | `YES` | stable upright throughout maneuver |
 | peak $\|\text{pitch}\|$ | $3.51^\circ$ | smooth ramp & brake lean |
-| peak $\|\tau\|$ | $0.059\,\text{N}\cdot\text{m/wheel}$ | well inside ga25-370 headroom |
+| peak $\|\tau\|$ | $0.059\,\text{N}\cdot\text{m/wheel}$ | peak wheel torque during ramp/brake |
 | rms torque ($\tau_{\text{rms}}$) | $0.031\,\text{N}\cdot\text{m/wheel}$ | lower = cooler motor & longer battery |
 | avg mech power (2 wheels) | $0.361\,\text{W}$ | total mechanical shaft power |
 | $I^2 R$ loss proxy ($\tau_{\text{rms}}^2$) | $0.0010\,(\text{N}\cdot\text{m})^2$ | direct comparison metric across designs |
@@ -149,7 +143,7 @@ ros2 launch willen_description multi_sim.launch.py
 python3 ~/willen_ws/src/willen_description/scripts/repeat_obstacles.py 5
 ```
 
-**e. optional perception sensors: pi cam v2 + rplidar a1m8 (steps 11–12)**
+**e. optional perception sensors: rgb camera + 2d lidar (steps 11–12)**
 ```bash
 # tab 1
 python3 ~/willen_ws/src/willen_description/scripts/balance_node.py
@@ -161,14 +155,10 @@ ros2 run rqt_image_view rqt_image_view /camera/image_raw
 rviz2 --ros-args -p use_sim_time:=true
 ```
 
-**f. interactive handbook**
-open `willen_balancing_robot.html` directly in any browser (fully offline).
-
 ---
 
 ## references
 
 * **tutorial foundation:** josh newans, *articulated robotics — building a mobile robot (ros 2)*, [youtube](https://www.youtube.com/playlist?list=PLunhqkrRNRhYAffV8JDiFOatQXuU-NnxT) & [`articubot_one`](https://github.com/joshnewans/articubot_one).
 * **ros 2 & gazebo docs:** [docs.ros.org (lyrical)](https://docs.ros.org/en/lyrical/Installation.html) and [gazebosim.org (jetty)](https://gazebosim.org/docs).
-* **sensor datasheets (learning wiring guide):** slamtec *rplidar a1m8*, raspberry pi *camera module v2/v3*, intel *realsense d435* / luxonis *oak-d lite*.
 * **control intuition:** brian douglas (*pid control*), steve brunton (*inverted pendulum on a cart*).
