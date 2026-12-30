@@ -81,23 +81,26 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 
 ### 3. 3-lane obstacle course (5 trials, hardened controller — step 10)
 
-| start: 3 parallel lanes | mid-run: climbing & crossing |
+| start: 3 parallel lanes | mid-run: climbing & crossing (`willen_half` falling) |
 | :---: | :---: |
 | ![3-lane obstacle start](images/step10_obstacles_start.jpg) | ![3-lane obstacle mid-run](images/step10_obstacles_mid1.jpg) |
-| **top deck & bumps cleared** | **drop-off tip-over (`willen_jump`)** |
+| **top deck & bumps cleared (`willen_half` down)** | **drop-off tip-over (`willen_jump`)** |
 | ![3-lane obstacle top deck](images/step10_obstacles_mid2.jpg) | ![3-lane obstacle drop fall](images/step10_obstacles_fall.jpg) |
 
-*wedged case (`willen_half`, upright but stuck at the bottom of the orange 1-wheel ramp due to $12.5\,\text{mm}$ chassis overlap):*
+*wedged case (`willen_half`, upright but stuck at the base of the orange 1-wheel ramp due to 12.5 mm chassis overlap):*
 
 ![One-wheel ramp wedged case](images/step10_obstacles_stuck.jpg)
 
-*hardened gains: $k_p = 3.5$, $k_d = 0.50$, $k_v = 0.018$, $k_x = 0.003$, $k_{\text{heading}} = 0.35$, `max_lean` $= 15^\circ$, `max_torque` $= 1.4\,\text{N}\cdot\text{m}$, drop guard at $|\theta| > 12.6^\circ$.*
+**hardened gains:** `kp = 3.5`, `kd = 0.50`, `kv = 0.018`, `kx = 0.003`, `k_heading = 0.35`, `max_lean = 15°`, `max_torque = 1.4 N·m`, drop guard at `|θ| > 12.6°`.
 
-| lane / robot | obstacle | pass rate (5 trials) | root cause |
+| lane / robot | obstacle | outcome (5 trials) | root cause |
 | :--- | :--- | :---: | :--- |
-| `willen_bump` | $3\times 10\,\text{mm}$ cable bumps | **`5/5` survived** | heading hold cancels asymmetric yaw drift |
-| `willen_half` | 1-wheel $6\,\text{cm}$ ramp ($\sim 22^\circ$ roll) | **`5/5` upright (stuck)** | false positive: ramp overlaps chassis by $12.5\,\text{mm}$ at $18.5\,\text{mm}$ clearance |
-| `willen_jump` | $10\,\text{cm}$ ramp + vertical drop | **`0/5` survived** | drop is $1.5\times$ wheel diameter; impact exceeds lean/torque headroom |
+| `willen_bump` | 3 × 10 mm cable bumps | **`5/5` survived** | heading hold cancels asymmetric yaw drift |
+| `willen_half` | 1-wheel 6 cm ramp (~22° roll) | **falls or gets stuck** | some runs fall onto the ramp (sequence above); others wedge upright at 12.5 mm chassis overlap (`5/5` upright in hardened batch) |
+| `willen_jump` | 10 cm ramp + vertical drop | **`0/5` survived** | drop is 1.5× wheel diameter; impact exceeds lean/torque headroom |
+
+* **why `willen_half` fails (either falling or stuck):** no motor actively controls roll (left–right tilt); a 6 cm one-wheel lift (~22° roll) sits near the ~26.9° passive roll limit, and the ramp's inner edge (`y = 0.040 m`) overlaps the chassis bottom (`y = 0.0525 m`) by 12.5 mm with only 18.5 mm clearance.
+* **solutions:** shift the narrow ramp outward (`y = 0.09 → 0.115 m`) for a tire-only test; increase ground clearance, widen track width, or lower CoG height on real hardware.
 
 ### 4. simulated rgb camera, 2d lidar & rgb-d depth cloud (steps 11–13)
 
