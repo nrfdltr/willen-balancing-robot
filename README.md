@@ -1,101 +1,174 @@
-# WILLEN-V1.1 — Self-Balancing Robot (ROS 2 Lyrical & Gazebo Jetty)
+# willen-v1.1 self-balancing robot (ros 2 lyrical + gazebo jetty)
 
-A two-wheeled inverted-pendulum self-balancing robot designed to carry a **Marshall Willen** speaker (310 g), including:
-- Complete **interactive Obsidian Parchment handbook** (`willen_balancing_robot.html`): CAD V1.1 blueprint, electronics/PWM simulator, BOM, companion SBC/sensor wiring theory, ROS 2 & Gazebo beginner guide, code map, all verbatim source files, and quick-recreate **Sim Recipes**.
-- **ROS 2 Lyrical + Gazebo Jetty** package (`willen_description`): URDF/Xacro model, IMU (200 Hz), wheel encoders, raw torque control, cascade PID + heading hold controller, multi-robot obstacle course, automated 5-trial test runner, and optional modular sensors (Pi Camera RGB, RPLIDAR A1M8 sim).
+![ROS 2](https://img.shields.io/badge/ROS_2-Lyrical_Luth-blue.svg)
+![Gazebo](https://img.shields.io/badge/Gazebo-Jetty_(gz_sim)-green.svg)
+![Platform](https://img.shields.io/badge/OS-Ubuntu_26.04_(WSL2)-orange.svg)
+![MCU](https://img.shields.io/badge/Target_MCU-STM32F103C8T6-red.svg)
 
-## Key Specs (WILLEN-V1.1)
-| Parameter | Value |
+two-wheeled inverted-pendulum self-balancing robot simulation built around a marshall willen speaker payload ($310\,\text{g}$), pairing full urdf/xacro modeling, cascade pid + heading-hold control ($200\,\text{Hz}$), multi-robot obstacle testing, optional perception sensors (pi camera v2 rgb, rplidar a1m8), and an offline interactive handbook (`willen_balancing_robot.html`).
+
+---
+
+## outline
+
+### willen_description/urdf/ >>>>>robot model & plugins<<<<<
+* `willen.urdf.xacro`: parametric dimensions, inertia macros, frame tree (`base_footprint` $\to$ `base_link` $\to$ chassis, speaker, imu, wheels), and optional `topic_prefix` arg for multi-robot namespaces.
+* `willen_gazebo.xacro`: wheel friction ($\mu_1 = \mu_2 = 1.0$), colors, `preserveFixedJoint` on `imu_link`, $200\,\text{Hz}$ imu sensor, `JointStatePublisher` (encoders), and `ApplyJointForce` (motor torque).
+* `willen_sensors.xacro`: learning-only modular sensor toggles (`use_camera`, `use_lidar`, `use_depth`) — all `false` by default so baseline physics sims stay fast.
+
+### willen_description/worlds/ >>>>>gazebo environments<<<<<
+* `willen_world.sdf`: flat $1000\,\text{Hz}$ physics world with `gz-sim-imu-system`.
+* `obstacle_world.sdf`: 3 parallel test lanes (`10 cm` ramp drop, 1-wheel `6 cm` ramp, $3\times 10\,\text{mm}$ cable bumps).
+* `sensor_world.sdf`: `ogre2` sensors system with colored 3d targets (red box, blue pillar, green block, amber wall).
+
+### willen_description/config/ & launch/ >>>>>bridge & startup<<<<<
+* `gz_bridge.yaml` / `multi_bridge.yaml` / `sensor_bridge.yaml`: `ros_gz_bridge` maps translating `gz.msgs.*` $\leftrightarrow$ ros 2 topics.
+* `display.launch.py`, `sim.launch.py`, `multi_sim.launch.py`, `sensor_sim.launch.py`: standalone viewers, single-robot sim, 3-lane multi-robot sim, and flag-driven sensor sim.
+* `willen.rviz`: saved rviz2 layout (`base_footprint`, `RobotModel`, scaled `TF`).
+
+### willen_description/scripts/ >>>>>control & automation<<<<<
+* `balance_node.py`: cascade pid ($200\,\text{Hz}$ imu inner loop + encoder outer loop + velocity ramp + settle latch + heading hold + drop guard + telemetry topics).
+* `benchmark.py`: repeatable $8\,\text{s}$ maneuver (hold $2\,\text{s}$ $\to$ cruise $0.30\,\text{m/s}$ $3\,\text{s}$ $\to$ brake $3\,\text{s}$) logging peak/rms torque, mechanical power, and $I^2 R$ proxy to `cad_benchmarks.csv`.
+* `repeat_obstacles.py`: automated $N$-trial launcher running `multi_sim.launch.py` ($30\,\text{s}$ drive phase) and printing a `survived / N` pass-rate scorecard with max pitch, max roll, and yaw drift.
+
+### willen_balancing_robot.html >>>>>interactive handbook<<<<<
+* single-file offline obsidian parchment app combining cad v1.1 blueprint, electronics/pwm simulator, bom, real sensor wiring guide (rplidar a1m8, pi cam v2/v3, realsense d435 / oak-d lite), global code map, all verbatim source toggles, and quick-recreate **sim recipes**.
+
+### images/ >>>>>step-by-step captures<<<<<
+* real rviz2 and gazebo captures from setup, debugging, and sensor integration (more captures can be dropped here as later steps run).
+
+---
+
+## robot geometry & specs (willen-v1.1)
+
+| parameter | value |
 | :--- | :--- |
-| Overall envelope | `175 x 75 x 282.5 mm` |
-| Total mass | `~1.15 kg` (`1.10-1.20 kg`) |
-| Wheels | `Ø65 x 27 mm` (`r = 0.0325 m`), track width `148 mm` |
-| Top payload | Marshall Willen (`101.6 x 100.5 x 40.4 mm`, `310 g`) |
-| CoG height / Passive roll limit | `~150 mm` / `~26.9 deg` |
-| Hardware target | `STM32F103C8T6`, `MPU6050` (200 Hz), `2x GA25-370` (12V, 280 RPM, encoders), `2x DRV8871`, `3S 1300mAh LiPo` |
+| overall envelope | $175 \times 75 \times 282.5\,\text{mm}$ |
+| total mass | $\approx 1.15\,\text{kg}$ ($1.10\text{–}1.20\,\text{kg}$) |
+| wheels & track width | $\varnothing 65 \times 27\,\text{mm}$ ($r = 0.0325\,\text{m}$), $W = 148\,\text{mm}$ |
+| ground clearance | $17\text{–}20\,\text{mm}$ (urdf uses $18.5\,\text{mm}$) |
+| payload (top) | marshall willen ($101.6 \times 100.5 \times 40.4\,\text{mm}$, $310\,\text{g}$) |
+| cog height / passive roll limit | $\approx 150\,\text{mm}$ / $\approx 26.9^\circ$ |
+| hardware target | `STM32F103C8T6`, `MPU6050` ($200\,\text{Hz}$), $2\times$ `GA25-370` (12v, 280 rpm, encoders), $2\times$ `DRV8871`, 3s 1300 mah lipo |
 
-## Repository Layout
-```text
-willen-balancing-robot/
-├── willen_balancing_robot.html   # Unified interactive handbook (CAD, Electronics, BOM, ROS 2, Code Map, Sim Recipes)
-├── cad_benchmarks.csv            # Logged efficiency metrics from scripts/benchmark.py
-├── README.md
-├── .gitignore
-└── willen_description/           # ROS 2 ament_cmake package
-    ├── CMakeLists.txt
-    ├── package.xml
-    ├── config/
-    │   ├── gz_bridge.yaml
-    │   ├── multi_bridge.yaml
-    │   ├── sensor_bridge.yaml
-    │   └── willen.rviz
-    ├── launch/
-    │   ├── display.launch.py
-    │   ├── sim.launch.py
-    │   ├── multi_sim.launch.py
-    │   └── sensor_sim.launch.py
-    ├── scripts/
-    │   ├── balance_node.py       # Cascade PID + encoder feedback + heading hold + drop guard
-    │   ├── benchmark.py          # Repeatable 8 s CSV benchmark
-    │   └── repeat_obstacles.py   # N-trial obstacle runner & pass-rate scorecard
-    ├── urdf/
-    │   ├── willen.urdf.xacro
-    │   ├── willen_gazebo.xacro
-    │   └── willen_sensors.xacro  # Optional toggles: use_camera, use_lidar, use_depth
-    └── worlds/
-        ├── willen_world.sdf
-        ├── obstacle_world.sdf    # 3 parallel lanes (10 cm ramp drop, 1-wheel ramp, 3 floor bumps)
-        └── sensor_world.sdf      # Colored 3D targets + ogre2 Sensors system
-```
+---
 
-## Quick Start (Ubuntu 26.04 / WSL2 + ROS 2 Lyrical + Gazebo Jetty)
+## step-by-step visual results
+
+### 1. urdf model & wsl2 `/tf_static` debug (step 3)
+
+| before: fastdds shm missed `/tf_static` | after: `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` |
+| :---: | :---: |
+| ![RViz2 missing tf_static](images/step03_rviz_tf_debug.png) | ![RViz2 RobotModel OK](images/step03_rviz_ok.jpg) |
+
+* **symptom:** urdf parsed ok, yet all fixed links (`chassis_link`, `imu_link`, `willen_link`) showed `No transform` while spinning wheels worked on `/tf`.
+* **fix:** switching fastdds off wsl2 shared memory (`export FASTDDS_BUILTIN_TRANSPORTS=UDPv4`) restored latched `/tf_static` delivery immediately; `export QT_QPA_PLATFORM=xcb` fixed the initial ogre/glx window crash on wslg.
+
+### 2. gazebo sensor world + rviz2 integration (steps 11–12)
+
+![Gazebo sensor world and RViz2](images/step12_rviz_gazebo_sensors.png)
+
+* **visualized:** green pi camera v2 box on chassis front face, black `RPLIDAR A1M8` puck mounted above the brass willen speaker ($z = +0.268\,\text{m}$), and colored 3d targets in `sensor_world.sdf`.
+* **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` timestamps match gazebo simulation clock instead of wall time.
+
+### 3. baseline efficiency benchmark (`v1_baseline`, step 9)
+
+*8-second repeatable test: hold $2\,\text{s}$ $\to$ cruise $0.30\,\text{m/s}$ for $3\,\text{s}$ $\to$ brake & hold $3\,\text{s}$ (`cad_benchmarks.csv`).*
+
+| metric | value | note |
+| :--- | :---: | :--- |
+| survived | `YES` | stable upright throughout maneuver |
+| peak $\|\text{pitch}\|$ | $3.51^\circ$ | smooth ramp & brake lean |
+| peak $\|\tau\|$ | $0.059\,\text{N}\cdot\text{m/wheel}$ | well inside ga25-370 headroom |
+| rms torque ($\tau_{\text{rms}}$) | $0.031\,\text{N}\cdot\text{m/wheel}$ | lower = cooler motor & longer battery |
+| avg mech power (2 wheels) | $0.361\,\text{W}$ | total mechanical shaft power |
+| $I^2 R$ loss proxy ($\tau_{\text{rms}}^2$) | $0.0010\,(\text{N}\cdot\text{m})^2$ | direct comparison metric across designs |
+
+### 4. 3-lane obstacle course (5 trials, hardened controller — step 10)
+
+*hardened gains: $k_p = 3.5$, $k_d = 0.50$, $k_v = 0.018$, $k_x = 0.003$, $k_{\text{heading}} = 0.35$, `max_lean` $= 15^\circ$, `max_torque` $= 1.4\,\text{N}\cdot\text{m}$, drop guard at $|\theta| > 12.6^\circ$.*
+
+| lane / robot | obstacle | pass rate (5 trials) | root cause |
+| :--- | :--- | :---: | :--- |
+| `willen_bump` | $3\times 10\,\text{mm}$ cable bumps | **`5/5` survived** | heading hold cancels asymmetric yaw drift |
+| `willen_half` | 1-wheel $6\,\text{cm}$ ramp ($\sim 22^\circ$ roll) | **`5/5` upright (stuck)** | false positive: ramp overlaps chassis by $12.5\,\text{mm}$ at $18.5\,\text{mm}$ clearance |
+| `willen_jump` | $10\,\text{cm}$ ramp + vertical drop | **`0/5` survived** | drop is $1.5\times$ wheel diameter; impact exceeds lean/torque headroom |
+
+---
+
+## usage & reproduction
+
+### 1. setup (ubuntu 26.04 / wsl2 + ros 2 lyrical + gazebo jetty)
 ```bash
-# 1. Copy or symlink package into your ROS 2 workspace
+git clone https://github.com/nrfdltr/willen-balancing-robot.git
 mkdir -p ~/willen_ws/src
-cp -r willen_description ~/willen_ws/src/
+cp -r willen-balancing-robot/willen_description ~/willen_ws/src/
 cd ~/willen_ws
 colcon build --symlink-install
 source install/setup.bash
-
-# 2. Single-robot balance + keyboard driving
-# Tab 1 (controller first)
-python3 ~/willen_ws/src/willen_description/scripts/balance_node.py
-# Tab 2 (Gazebo)
-ros2 launch willen_description sim.launch.py
-# Tab 3 (keyboard; press 'z' twice first)
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
-### WSL2 Environment Tips
+### 2. required wsl2 environment variables (`~/.bashrc`)
 ```bash
+source /opt/ros/lyrical/setup.bash
+source ~/willen_ws/install/setup.bash
 export QT_QPA_PLATFORM=xcb
 export FASTDDS_BUILTIN_TRANSPORTS=UDPv4
 ```
 
-### Useful Modes
+### 3. reproduce each milestone (open separate ubuntu tabs)
+
+**a. rviz2 model viewer only (no gravity — step 3)**
 ```bash
-# RViz2 model viewer only (no gravity)
 ros2 launch willen_description display.launch.py
+```
 
-# 3-lane obstacle course (one /cmd_vel drives all 3)
+**b. single-robot balance + keyboard drive (steps 4–8)**
+```bash
+# tab 1 (start controller first so it catches spawn)
+python3 ~/willen_ws/src/willen_description/scripts/balance_node.py
+# tab 2
+ros2 launch willen_description sim.launch.py
+# tab 3 (press 'z' twice first, then drive with i / , / j / l / k)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+**c. live telemetry plot & 8 s benchmark (step 9)**
+```bash
+# tab 3 (trailing /data required for Float64 in ros 2 rqt_plot)
+ros2 run rqt_plot rqt_plot /willen/pitch_deg/data /willen/target_pitch_deg/data /willen/torque_avg/data
+# tab 4
+python3 ~/willen_ws/src/willen_description/scripts/benchmark.py v1_baseline
+```
+
+**d. 3-lane obstacle course & 5-trial auto-runner (step 10)**
+```bash
+# manual 3-lane drive (tab 1 + teleop in tab 2)
 ros2 launch willen_description multi_sim.launch.py
-
-# Automated 5-trial obstacle scorecard
+# automated 5-trial scorecard (close gazebo first)
 python3 ~/willen_ws/src/willen_description/scripts/repeat_obstacles.py 5
+```
 
-# Optional perception sensors (learning/simulation only)
+**e. optional perception sensors: pi cam v2 + rplidar a1m8 (steps 11–12)**
+```bash
+# tab 1
+python3 ~/willen_ws/src/willen_description/scripts/balance_node.py
+# tab 2
 ros2 launch willen_description sensor_sim.launch.py use_camera:=true use_lidar:=true
+# tab 3 (fpv camera)
 ros2 run rqt_image_view rqt_image_view /camera/image_raw
+# tab 4 (lidar in rviz2: Fixed Frame = base_footprint, Add LaserScan /scan)
 rviz2 --ros-args -p use_sim_time:=true
 ```
 
-## Logged Results So Far
-- **Step 9 Baseline (`v1_baseline`, 8 s hold -> cruise 0.30 m/s -> brake):**
-  - Survived: `YES` | Peak `|pitch|`: `3.51 deg` | Peak torque: `0.059 N*m/wheel` | RMS torque: `0.031 N*m/wheel` | Avg mech power: `0.361 W` (2 wheels) | `I^2*R` proxy: `0.0010`
-- **Step 10 Hardened Controller (5 trials, Heading Hold + Drop Guard):**
-  - `willen_bump` (3x 10 mm floor bumps): **`5/5 survived`** (straight-line tracking fixed)
-  - `willen_half` (1-wheel 6 cm ramp): **`5/5 upright — wedged/stuck`** due to `12.5 mm` chassis-vs-ramp overlap at `18.5 mm` ground clearance
-  - `willen_jump` (10 cm ramp + vertical drop): **`0/5 survived`** (1.5x wheel diameter exceeds torque/lean recovery headroom)
+**f. interactive handbook**
+open `willen_balancing_robot.html` directly in any browser (fully offline).
 
-## Interactive Handbook
-Open **`willen_balancing_robot.html`** directly in any browser (fully offline, zero external dependencies).
+---
+
+## references
+
+* **tutorial foundation:** josh newans, *articulated robotics — building a mobile robot (ros 2)*, [youtube](https://www.youtube.com/playlist?list=PLunhqkrRNRhYAffV8JDiFOatQXuU-NnxT) & [`articubot_one`](https://github.com/joshnewans/articubot_one).
+* **ros 2 & gazebo docs:** [docs.ros.org (lyrical)](https://docs.ros.org/en/lyrical/Installation.html) and [gazebosim.org (jetty)](https://gazebosim.org/docs).
+* **sensor datasheets (learning wiring guide):** slamtec *rplidar a1m8*, raspberry pi *camera module v2/v3*, intel *realsense d435* / luxonis *oak-d lite*.
+* **control intuition:** brian douglas (*pid control*), steve brunton (*inverted pendulum on a cart*).
