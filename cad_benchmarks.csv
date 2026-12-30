@@ -1,0 +1,2 @@
+label,survived,peak_pitch_deg,peak_tau_nm,rms_tau_nm,avg_mech_w,i2r_proxy
+v1_baseline,True,3.51,0.059,0.031,0.361,0.0010

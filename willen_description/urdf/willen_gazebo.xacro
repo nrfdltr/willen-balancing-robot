@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Tire friction -->
+  <gazebo reference="left_wheel_link">
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+  <gazebo reference="right_wheel_link">
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+
+  <!-- Colors in Gazebo -->
+  <gazebo reference="chassis_link">
+    <visual>
+      <material>
+        <ambient>0.18 0.20 0.24 1.0</ambient>
+        <diffuse>0.18 0.20 0.24 1.0</diffuse>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="willen_link">
+    <visual>
+      <material>
+        <ambient>0.72 0.58 0.30 1.0</ambient>
+        <diffuse>0.72 0.58 0.30 1.0</diffuse>
+      </material>
+    </visual>
+  </gazebo>
+
+  <!-- Simulated MPU6050 IMU at 200 Hz (matches STM32 loop) -->
+  <gazebo reference="base_to_imu">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>200</update_rate>
+      <topic>$(arg topic_prefix)imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- Simulated wheel encoders (publishes joint positions & velocities) -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+      <topic>$(arg topic_prefix)joint_states</topic>
+    </plugin>
+  </gazebo>
+
+  <!-- Motor torque inputs (mimics DRV8871 -> GA25-370) -->
+  <gazebo>
+    <plugin filename="gz-sim-apply-joint-force-system" name="gz::sim::systems::ApplyJointForce">
+      <joint_name>left_wheel_joint</joint_name>
+    </plugin>
+    <plugin filename="gz-sim-apply-joint-force-system" name="gz::sim::systems::ApplyJointForce">
+      <joint_name>right_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+</robot>

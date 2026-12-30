@@ -1,0 +1,142 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="willen">
+  <xacro:arg name="topic_prefix" default=""/>
+
+  <!-- ================= PARAMETERS (WILLEN-V1.1) ================= -->
+  <xacro:property name="wheel_radius" value="0.0325"/>   <!-- Ø65 mm -->
+  <xacro:property name="wheel_width"  value="0.027"/>    <!-- 27 mm -->
+  <xacro:property name="wheel_mass"   value="0.060"/>    <!-- 60 g each -->
+  <xacro:property name="track_width"  value="0.148"/>    <!-- 148 mm center-to-center -->
+
+  <xacro:property name="chassis_d"    value="0.075"/>    <!-- X: 75 mm depth -->
+  <xacro:property name="chassis_w"    value="0.105"/>    <!-- Y: 105 mm width -->
+  <xacro:property name="chassis_h"    value="0.153"/>    <!-- Z: 153 mm frame height -->
+  <xacro:property name="chassis_mass" value="0.720"/>    <!-- frame + LiPo + motors + PCB -->
+  <xacro:property name="ground_clear" value="0.0185"/>   <!-- 17-20 mm clearance -->
+
+  <xacro:property name="willen_d"     value="0.0404"/>   <!-- X: 40.4 mm -->
+  <xacro:property name="willen_w"     value="0.1016"/>   <!-- Y: 101.6 mm -->
+  <xacro:property name="willen_h"     value="0.1005"/>   <!-- Z: 100.5 mm -->
+  <xacro:property name="willen_mass"  value="0.310"/>    <!-- 310 g Marshall Willen -->
+  <xacro:property name="mount_gap"    value="0.0105"/>   <!-- brings total height to 282.5 mm -->
+
+  <!-- ================= INERTIA MACROS ================= -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${(m/12.0)*(y*y + z*z)}" ixy="0" ixz="0"
+               iyy="${(m/12.0)*(x*x + z*z)}" iyz="0"
+               izz="${(m/12.0)*(x*x + y*y)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="wheel_inertia" params="m r w">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${(m/12.0)*(3*r*r + w*w)}" ixy="0" ixz="0"
+               iyy="${(m/2.0)*r*r}" iyz="0"
+               izz="${(m/12.0)*(3*r*r + w*w)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ================= MATERIALS ================= -->
+  <material name="frame_dark"><color rgba="0.18 0.20 0.24 1.0"/></material>
+  <material name="wheel_black"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="willen_brass"><color rgba="0.72 0.58 0.30 1.0"/></material>
+  <material name="imu_blue"><color rgba="0.15 0.55 0.90 1.0"/></material>
+
+  <!-- ================= FRAMES & LINKS ================= -->
+  <!-- Ground projection directly under the wheel axle -->
+  <link name="base_footprint"/>
+
+  <!-- base_link sits at the wheel axle center (pitch pivot point) -->
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child  link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link"/>
+
+  <!-- Chassis frame -->
+  <joint name="base_to_chassis" type="fixed">
+    <parent link="base_link"/>
+    <child  link="chassis_link"/>
+    <origin xyz="0 0 ${ground_clear - wheel_radius + chassis_h/2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="chassis_link">
+    <visual>
+      <geometry><box size="${chassis_d} ${chassis_w} ${chassis_h}"/></geometry>
+      <material name="frame_dark"/>
+    </visual>
+    <collision>
+      <geometry><box size="${chassis_d} ${chassis_w} ${chassis_h}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${chassis_mass}" x="${chassis_d}" y="${chassis_w}" z="${chassis_h}"/>
+  </link>
+
+  <!-- Marshall Willen speaker on top -->
+  <joint name="chassis_to_willen" type="fixed">
+    <parent link="chassis_link"/>
+    <child  link="willen_link"/>
+    <origin xyz="0 0 ${chassis_h/2.0 + mount_gap + willen_h/2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="willen_link">
+    <visual>
+      <geometry><box size="${willen_d} ${willen_w} ${willen_h}"/></geometry>
+      <material name="willen_brass"/>
+    </visual>
+    <collision>
+      <geometry><box size="${willen_d} ${willen_w} ${willen_h}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${willen_mass}" x="${willen_d}" y="${willen_w}" z="${willen_h}"/>
+  </link>
+
+  <!-- MPU6050 IMU frame (mounted low/center in chassis) -->
+  <joint name="base_to_imu" type="fixed">
+    <parent link="base_link"/>
+    <child  link="imu_link"/>
+    <origin xyz="0 0 0.030" rpy="0 0 0"/>
+  </joint>
+
+  <link name="imu_link">
+    <visual>
+      <geometry><box size="0.021 0.016 0.003"/></geometry>
+      <material name="imu_blue"/>
+    </visual>
+    <xacro:box_inertia m="0.005" x="0.021" y="0.016" z="0.003"/>
+  </link>
+
+  <!-- ================= WHEEL MACRO ================= -->
+  <xacro:macro name="wheel" params="side y_sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="wheel_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:wheel_inertia m="${wheel_mass}" r="${wheel_radius}" w="${wheel_width}"/>
+    </link>
+
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child  link="${side}_wheel_link"/>
+      <origin xyz="0 ${y_sign * track_width/2.0} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="1.5" velocity="30.0"/>
+      <dynamics damping="0.005" friction="0.002"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel side="left"  y_sign="1"/>
+  <xacro:wheel side="right" y_sign="-1"/>
+
+  <xacro:include filename="willen_gazebo.xacro"/>
+  <xacro:include filename="willen_sensors.xacro"/>
+</robot>

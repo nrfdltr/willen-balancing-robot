@@ -1,0 +1,110 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <world name="obstacle_world">
+    <physics name="default_physics" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- Floor -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material>
+            <ambient>0.80 0.78 0.74 1</ambient>
+            <diffuse>0.80 0.78 0.74 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- LANE 1 (y = +1.5 m): Full-width ramp (10 cm high) + flat top + 10 cm drop -->
+    <model name="lane1_ramp_jump">
+      <static>true</static>
+      <link name="ramp">
+        <pose>1.097 1.50 0.0301 0 -0.0997 0</pose>
+        <collision name="c"><geometry><box><size>1.00 0.50 0.04</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>1.00 0.50 0.04</size></box></geometry>
+          <material><ambient>0.75 0.25 0.21 1</ambient><diffuse>0.75 0.25 0.21 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="deck">
+        <pose>1.795 1.50 0.05 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.40 0.50 0.10</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.40 0.50 0.10</size></box></geometry>
+          <material><ambient>0.65 0.22 0.18 1</ambient><diffuse>0.65 0.22 0.18 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- LANE 2 (y = 0.0 m): Half-width ramp — LEFT wheel ONLY (6 cm high -> ~22 deg roll!) -->
+    <model name="lane2_half_ramp">
+      <static>true</static>
+      <link name="ramp">
+        <pose>0.999 0.09 0.0101 0 -0.0751 0</pose>
+        <collision name="c"><geometry><box><size>0.80 0.10 0.04</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.80 0.10 0.04</size></box></geometry>
+          <material><ambient>0.71 0.33 0.04 1</ambient><diffuse>0.71 0.33 0.04 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="deck">
+        <pose>1.598 0.09 0.03 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.40 0.10 0.06</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.40 0.10 0.06</size></box></geometry>
+          <material><ambient>0.58 0.26 0.03 1</ambient><diffuse>0.58 0.26 0.03 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- LANE 3 (y = -1.5 m): Three floor cable/threshold bumps (~10 mm tall) -->
+    <model name="lane3_bumps">
+      <static>true</static>
+      <link name="bump1">
+        <pose>0.60 -1.50 -0.005 1.5708 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry>
+          <material><ambient>0.11 0.31 0.85 1</ambient><diffuse>0.11 0.31 0.85 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="bump2">
+        <pose>1.00 -1.50 -0.005 1.5708 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry>
+          <material><ambient>0.11 0.31 0.85 1</ambient><diffuse>0.11 0.31 0.85 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="bump3">
+        <pose>1.40 -1.50 -0.005 1.5708 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.015</radius><length>0.50</length></cylinder></geometry>
+          <material><ambient>0.11 0.31 0.85 1</ambient><diffuse>0.11 0.31 0.85 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
