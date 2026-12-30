@@ -31,7 +31,7 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 * `repeat_obstacles.py`: automated $N$-trial launcher running `multi_sim.launch.py` ($30\,\text{s}$ drive phase) and printing a `survived / N` pass-rate scorecard with max pitch, max roll, and yaw drift.
 
 ### images/ >>>>>step-by-step captures<<<<<
-* real rviz2 and gazebo captures from setup and debugging (more captures to be added).
+* rviz2, gazebo, `rqt_plot`, 3-lane obstacle progression, `rqt_image_view` fpv camera, and 2d lidar scan captures.
 
 ---
 
@@ -59,13 +59,14 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 * **symptom:** urdf parsed ok, yet all fixed links (`chassis_link`, `imu_link`, `willen_link`) showed `No transform` while spinning wheels worked on `/tf`.
 * **fix:** switching fastdds off wsl2 shared memory (`export FASTDDS_BUILTIN_TRANSPORTS=UDPv4`) restored latched `/tf_static` delivery immediately; `export QT_QPA_PLATFORM=xcb` fixed the initial ogre/glx window crash on wslg.
 
-### 2. gazebo sensor world + rviz2 integration (steps 11–12)
+### 2. gazebo balancing & live telemetry (`rqt_plot`, steps 7–9)
 
-*capture removed — updated screenshots to be added.*
+| self-balancing upright in gazebo | live pitch, target lean & torque plot |
+| :---: | :---: |
+| ![Gazebo self-balancing](images/step07_gazebo_balancing.png) | ![Live rqt_plot while driving](images/step09_rqt_plot_drive.png) |
 
-* **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` timestamps match gazebo simulation clock instead of wall time.
-
-### 3. baseline efficiency benchmark (`v1_baseline`, step 9)
+* **left:** cascade pid holds willen-v1.1 upright on flat ground (`willen_world.sdf`, $200\,\text{Hz}$ imu inner loop + encoder outer loop).
+* **right:** `rqt_plot` streaming `/willen/pitch_deg/data`, `/willen/target_pitch_deg/data`, and `/willen/torque_avg/data` while driving via `teleop_twist_keyboard`.
 
 *8-second repeatable test: hold $2\,\text{s}$ $\to$ cruise $0.30\,\text{m/s}$ for $3\,\text{s}$ $\to$ brake & hold $3\,\text{s}$ (`cad_benchmarks.csv`).*
 
@@ -78,7 +79,17 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 | avg mech power (2 wheels) | $0.361\,\text{W}$ | total mechanical shaft power |
 | $I^2 R$ loss proxy ($\tau_{\text{rms}}^2$) | $0.0010\,(\text{N}\cdot\text{m})^2$ | direct comparison metric across designs |
 
-### 4. 3-lane obstacle course (5 trials, hardened controller — step 10)
+### 3. 3-lane obstacle course (5 trials, hardened controller — step 10)
+
+| start: 3 parallel lanes | mid-run: climbing & crossing |
+| :---: | :---: |
+| ![3-lane obstacle start](images/step10_obstacles_start.jpg) | ![3-lane obstacle mid-run](images/step10_obstacles_mid1.jpg) |
+| **top deck & bumps cleared** | **drop-off tip-over (`willen_jump`)** |
+| ![3-lane obstacle top deck](images/step10_obstacles_mid2.jpg) | ![3-lane obstacle drop fall](images/step10_obstacles_fall.jpg) |
+
+*wedged case (`willen_half`, upright but stuck at the bottom of the orange 1-wheel ramp due to $12.5\,\text{mm}$ chassis overlap):*
+
+![One-wheel ramp wedged case](images/step10_obstacles_stuck.jpg)
 
 *hardened gains: $k_p = 3.5$, $k_d = 0.50$, $k_v = 0.018$, $k_x = 0.003$, $k_{\text{heading}} = 0.35$, `max_lean` $= 15^\circ$, `max_torque` $= 1.4\,\text{N}\cdot\text{m}$, drop guard at $|\theta| > 12.6^\circ$.*
 
@@ -87,6 +98,18 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 | `willen_bump` | $3\times 10\,\text{mm}$ cable bumps | **`5/5` survived** | heading hold cancels asymmetric yaw drift |
 | `willen_half` | 1-wheel $6\,\text{cm}$ ramp ($\sim 22^\circ$ roll) | **`5/5` upright (stuck)** | false positive: ramp overlaps chassis by $12.5\,\text{mm}$ at $18.5\,\text{mm}$ clearance |
 | `willen_jump` | $10\,\text{cm}$ ramp + vertical drop | **`0/5` survived** | drop is $1.5\times$ wheel diameter; impact exceeds lean/torque headroom |
+
+### 4. simulated rgb camera & 2d lidar (steps 11–12)
+
+| fpv camera at spawn (`rqt_image_view`) | fpv camera mid-drive (near obstacles) |
+| :---: | :---: |
+| ![FPV camera at spawn](images/step11_fpv_camera_start.png) | ![FPV camera mid-drive](images/step11_fpv_camera_drive.png) |
+
+*rviz2 live 2d `LaserScan` (`/scan`) tracing the red box, blue pillar, green block, and amber back wall (with occlusion shadows behind front obstacles):*
+
+![RViz2 2D LiDAR scan](images/step12_rviz_lidar_scan.png)
+
+* **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` timestamps match gazebo simulation clock instead of wall time.
 
 ---
 
