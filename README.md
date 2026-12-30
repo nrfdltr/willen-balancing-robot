@@ -31,7 +31,7 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 * `repeat_obstacles.py`: automated $N$-trial launcher running `multi_sim.launch.py` ($30\,\text{s}$ drive phase) and printing a `survived / N` pass-rate scorecard with max pitch, max roll, and yaw drift.
 
 ### images/ >>>>>step-by-step captures<<<<<
-* rviz2, gazebo, `rqt_plot`, 3-lane obstacle progression, `rqt_image_view` fpv camera, and 2d lidar scan captures.
+* rviz2, gazebo, `rqt_plot`, 3-lane obstacle progression, `rqt_image_view` fpv camera, 2d lidar scan, and rgb-d `PointCloud2` captures.
 
 ---
 
@@ -99,17 +99,24 @@ two-wheeled inverted-pendulum self-balancing robot simulation built around a mar
 | `willen_half` | 1-wheel $6\,\text{cm}$ ramp ($\sim 22^\circ$ roll) | **`5/5` upright (stuck)** | false positive: ramp overlaps chassis by $12.5\,\text{mm}$ at $18.5\,\text{mm}$ clearance |
 | `willen_jump` | $10\,\text{cm}$ ramp + vertical drop | **`0/5` survived** | drop is $1.5\times$ wheel diameter; impact exceeds lean/torque headroom |
 
-### 4. simulated rgb camera & 2d lidar (steps 11–12)
+### 4. simulated rgb camera, 2d lidar & rgb-d depth cloud (steps 11–13)
 
 | fpv camera at spawn (`rqt_image_view`) | fpv camera mid-drive (near obstacles) |
 | :---: | :---: |
 | ![FPV camera at spawn](images/step11_fpv_camera_start.png) | ![FPV camera mid-drive](images/step11_fpv_camera_drive.png) |
 
-*rviz2 live 2d `LaserScan` (`/scan`) tracing the red box, blue pillar, green block, and amber back wall (with occlusion shadows behind front obstacles):*
+*rviz2 live 2d `LaserScan` (`/scan`) paired with gazebo sim — red dots trace the red box, blue pillar, green block, and amber back wall with occlusion shadows:*
 
 ![RViz2 2D LiDAR scan](images/step12_rviz_lidar_scan.png)
+![RViz2 2D LiDAR side-by-side with Gazebo](images/step12_rviz_gazebo_lidar.png)
 
-* **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` timestamps match gazebo simulation clock instead of wall time.
+*rviz2 live 3d `PointCloud2` (`/depth_cam/points`, `RGB8`) — full colored depth reconstruction with crisp occlusion cutouts on the back wall:*
+
+| full 3d point cloud cone (spawn) | point cloud mid-drive vs gazebo sim |
+| :---: | :---: |
+| ![Depth camera 3D point cloud](images/step13_depth_pointcloud.png) | ![Depth point cloud side-by-side with Gazebo](images/step13_depth_gazebo_sidebyside.png) |
+
+* **note:** launch rviz2 with `--ros-args -p use_sim_time:=true` so `/scan` and `/depth_cam/points` timestamps match gazebo simulation clock instead of wall time.
 
 ---
 
@@ -166,15 +173,17 @@ ros2 launch willen_description multi_sim.launch.py
 python3 ~/willen_ws/src/willen_description/scripts/repeat_obstacles.py 5
 ```
 
-**e. optional perception sensors: rgb camera + 2d lidar (steps 11–12)**
+**e. optional perception sensors: rgb camera, 2d lidar & rgb-d depth (steps 11–13)**
 ```bash
 # tab 1
 python3 ~/willen_ws/src/willen_description/scripts/balance_node.py
-# tab 2
+# tab 2 — rgb + 2d lidar
 ros2 launch willen_description sensor_sim.launch.py use_camera:=true use_lidar:=true
+# tab 2 (alt) — rgb-d depth camera (point cloud)
+ros2 launch willen_description sensor_sim.launch.py use_camera:=false use_lidar:=false use_depth:=true
 # tab 3 (fpv camera)
 ros2 run rqt_image_view rqt_image_view /camera/image_raw
-# tab 4 (lidar in rviz2: Fixed Frame = base_footprint, Add LaserScan /scan)
+# tab 4 (rviz2: Fixed Frame = base_footprint | Add LaserScan /scan or PointCloud2 /depth_cam/points)
 rviz2 --ros-args -p use_sim_time:=true
 ```
 
